@@ -120,7 +120,7 @@ pi-session-insights/
 │   ├── obsidian-sync.ts    # Legacy Obsidian target helper, not part of default archiving
 │   └── panel.ts            # L2 overlay interactive panel (today's usage / yesterday's report)
 ├── tests/                  # Node built-in tests (TS imported directly)
-├── PLAN.md                 # Current execution state and continuation point
+├── PROGRESS.md             # Current execution state and continuation point
 ├── doc/                    # Docs: map, specs, decision archive, notes, references (sources/history)
 └── package.json            # Pi package manifest
 ```
@@ -143,7 +143,7 @@ Then run in Pi:
 
 Use a source checkout for the contributor rules, project plan, and test guide below.
 
-- Development and contribution rules: [`AGENTS.md`](./AGENTS.md), [`PLAN.md`](./PLAN.md), and [`doc/README.md`](./doc/README.md).
+- Development and contribution rules: [`AGENTS.md`](./AGENTS.md), [`PROGRESS.md`](./PROGRESS.md), and [`doc/README.md`](./doc/README.md).
 - Tests: [`tests/README.md`](./tests/README.md); run `npm test` or `npm run check` (type-check + unit tests).
 - Public contract: product rules and scope in [`doc/规格/PRD-pi-session-insights.md`](./doc/规格/PRD-pi-session-insights.md) (Chinese), implementation entry in [`index.ts`](./index.ts) and [`src/README.md`](./src/README.md). `doc/references/` and superseded ADRs are background only, not current authority.
 

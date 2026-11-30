@@ -1,4 +1,4 @@
-# pi-session-insights 执行计划与当前状态
+# pi-session-insights 执行进度与当前状态
 
 > 本文件是 pi-session-insights 的**当前执行状态与接续位置**唯一正文。顶部写当前状态，历史阶段向下累积，不从旧阶段表倒推现状。能力口径见 [README.md](README.md)，需求与范围见 [doc/规格/](doc/规格/)，决策见 [doc/决策档案/](doc/决策档案/)，证据与历史见 [doc/references/](doc/references/)。
 
@@ -15,8 +15,8 @@
 | 项 | 状态 | 说明 |
 |---|---|---|
 | 0.2.1 范围扫描内存峰值与日期范围解析修复 | 已定版 | 见 `CHANGELOG.md` 0.2.1 |
-| 文档结构改 Cozuo 式 | 已完成（未提交） | `doc/README.md` 改为薄入口；调研与历史路线图迁入 `doc/references/`；补 `PLAN.md`、`doc/经验笔记.md`、`.artifacts/` 本机现场机制 |
-| 文档目录收成 pi-di18n 式 | 已完成（未提交） | `doc/10-需求规格/` 迁入 `doc/规格/`；`doc/README.md`、`AGENTS.md`、`PLAN.md`、根 `README.md` 内路径同步 |
+| 文档结构改 Cozuo 式 | 已完成 | `doc/README.md` 改为薄入口；调研与历史路线图迁入 `doc/references/`；补 `PLAN.md`（现已统一为 `PROGRESS.md`）、`doc/经验笔记.md`、`.artifacts/` 本机现场机制 |
+| 文档目录收成 pi-di18n 式 | 已完成 | `doc/10-需求规格/` 迁入 `doc/规格/`；`doc/README.md`、`AGENTS.md`、`PLAN.md`（现 `PROGRESS.md`）、根 `README.md` 内路径同步 |
 
 ## 已知未覆盖
 

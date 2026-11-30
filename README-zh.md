@@ -120,7 +120,7 @@ pi-session-insights/
 │   ├── obsidian-sync.ts    # 遗留 Obsidian 落点工具，不参与默认日报归档
 │   └── panel.ts            # L2 overlay 交互面板（今天消耗/昨天日报切换）
 ├── tests/                  # Node 内置 test（TS 直接 import .ts）
-├── PLAN.md                 # 当前执行状态与接续位置
+├── PROGRESS.md             # 当前执行状态与接续位置
 ├── doc/                    # 文档：入口、规格、决策档案、经验笔记、references（来源与历史）
 └── package.json            # Pi package 清单
 ```
@@ -143,7 +143,7 @@ pi-session-insights/
 
 请从源码仓库打开下列贡献约定、项目计划和测试指南。
 
-- 开发与贡献规则：[`AGENTS.md`](./AGENTS.md)、[`PLAN.md`](./PLAN.md) 与 [`doc/README.md`](./doc/README.md)。
+- 开发与贡献规则：[`AGENTS.md`](./AGENTS.md)、[`PROGRESS.md`](./PROGRESS.md) 与 [`doc/README.md`](./doc/README.md)。
 - 测试：[`tests/README.md`](./tests/README.md)；运行 `npm test` 或 `npm run check`（typecheck + 单元测试）。
 - 公开契约：产品规则与范围见 [`doc/规格/PRD-pi-session-insights.md`](./doc/规格/PRD-pi-session-insights.md)（中文），实现入口见 [`index.ts`](./index.ts) 与 [`src/README.md`](./src/README.md)。`doc/references/` 与被覆盖的 ADR 只提供背景，不是现行权威。
 
