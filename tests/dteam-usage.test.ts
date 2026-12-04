@@ -46,7 +46,7 @@ test("dteam usage 按时间、worker、模型和档位去重聚合并展示", ()
 	assert.equal(summary.totalCost, 0.05);
 	assert.deepEqual(summary.byTier.map((item) => item.tier), ["T3", "T2"]);
 
-	const body = formatDialogBody(undefined, zeroStats, [], [], "zh-CN", undefined, undefined, summary);
+	const body = formatDialogBody(undefined, zeroStats, [], [], "zh-CN", undefined, { dteamUsage: summary });
 	assert.match(body, /dteam worker：2 个 · 2 次回复 · 155 token · 费用 0\.0500/);
 });
 

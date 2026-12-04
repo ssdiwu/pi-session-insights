@@ -8,7 +8,8 @@ English · [简体中文](./README-zh.md)
 
 ## Positioning
 
-- **Read-only, no interception**: reads only `~/.pi/agent/sessions/**/*.jsonl` and redacted numeric ledgers produced by local extensions; it does not intercept tool calls and does not use a sandbox. It follows the analysis-layer mental model of context-mode, but gains depth by reading existing records instead of paying an interception tax.
+- **Read-only, no interception**: reads only `<sessionRoot>/**/*.jsonl` and redacted numeric ledgers produced by local extensions; it does not intercept tool calls and does not use a sandbox. It follows the analysis-layer mental model of context-mode, but gains depth by reading existing records instead of paying an interception tax.
+- Pi selects session storage with `--session-dir`, then `PI_CODING_AGENT_SESSION_DIR`, then the `sessionDir` setting. The default is `<agentDir>/sessions`, where `--agent-dir` or `PI_CODING_AGENT_DIR` can select a separate agent directory.
 - Research and design references: [`doc/references/01-context-mode会话信息分析参考.md`](./doc/references/01-context-mode会话信息分析参考.md) (historical reference, not current authority) and [`doc/规格/PRD-pi-session-insights.md`](./doc/规格/PRD-pi-session-insights.md).
 
 ## Current features (dimensions, multi-dimensional analysis, project-based daily reports)
@@ -64,9 +65,9 @@ Two tools are also registered for agent use in natural-language conversation: `i
 
 - Default `/insights` = today's statistics for all local sessions.
 - Range statistics read session JSONL line by line, keeping only in-range events and necessary metadata; scanning is fault-tolerant, asynchronous, and serializes concurrent external scans to control peak memory.
-- Token and cost are aggregated by the actual `timestamp` of assistant messages; it also read-only merges redacted usage from `~/.pi/agent/audit-usage.jsonl` (pi-dgoal) and `~/.pi/agent/dteam-usage.jsonl` (dteam in-memory workers), deduplicated by `dedupKey`.
-- Models are aggregated by `provider/model`; models with the same name but different providers are counted separately.
-- `/insights 当前会话` uses `ctx.sessionManager.getBranch()` for the active branch and merges dteam worker usage belonging to that main session by `parentSessionId`.
+- Session totals follow Pi 1.8.0: assistant replies, standalone `usage` entries (including unknown kinds), tool results, compactions, and branch summaries contribute tokens and cost. Time ranges use each event's timestamp. `/insights session` uses the entire session history, including older branches, like Pi's `/session` and footer.
+- The non-conversation usage breakdown lists cache warming and other standalone usage separately. Models are grouped by provider and model, using the response model when Pi records one.
+- dteam worker and dgoal audit usage are itemized in their own groups. Each native entry counts once in the session total. Matching rows in `<agentDir>/dteam-usage.jsonl` and `<agentDir>/audit-usage.jsonl` are deduplicated against the parent session's entries. If a ledger is absent or has no matching row, the group still shows the native entries. Ledger-only usage is shown separately from the Pi session total.
 
 ## Supported time expressions
 
@@ -92,7 +93,7 @@ pi-session-insights/
 ├── index.ts                # Pi extension entry: /insights + /daily commands and insights/daily tools
 ├── src/
 │   ├── types.ts            # Types: session JSONL parsing, dimensions/range types
-│   ├── session-scan.ts     # Scan layer: async scan of ~/.pi/agent/sessions, fault-tolerant parsing (reused from pi-daily)
+│   ├── session-scan.ts     # Scan layer: async scan of <sessionRoot>, fault-tolerant parsing (reused from pi-daily)
 │   ├── locale.ts           # Localized strings + locale resolution (pi-di18n event API)
 │   ├── usage-rollup.ts     # K0 usage rollup (rollupEntries/rollupSessions, pure functions)
 │   ├── dimensions.ts       # K1 project / K2 tool / K3 error / K5 health aggregation (pure algorithms)

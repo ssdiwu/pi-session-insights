@@ -2,8 +2,9 @@
 // 不读取 worker prompt、输出、工具参数或 WorkerReport，只消费脱敏 usage 与归属字段。
 
 import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
+
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
 import type { DteamUsageSummary, TimeRange } from "./types.ts";
 
@@ -28,8 +29,12 @@ export interface DteamUsageRecord {
 	dedupKey: string;
 }
 
-export function getDefaultDteamUsagePath(home = homedir()): string {
-	return join(home, ".pi", "agent", "dteam-usage.jsonl");
+/**
+ * 旁路账本路径。默认跟随当前 agent 目录（`--agent-dir` / `PI_CODING_AGENT_DIR`），
+ * 与 pi-dgoal / pi-dteam 的写入端保持一致；显式传入目录时按传入值取。
+ */
+export function getDefaultDteamUsagePath(agentDir = getAgentDir()): string {
+	return join(agentDir, "dteam-usage.jsonl");
 }
 
 function asNumber(value: unknown): number {
@@ -48,7 +53,7 @@ export function filterDteamUsage(records: DteamUsageRecord[], range?: TimeRange)
 	});
 }
 
-export function rollupDteamUsage(records: DteamUsageRecord[]): DteamUsageSummary {
+export function rollupDteamUsage(records: Array<Pick<DteamUsageRecord, "workerId" | "activeTier" | "model" | "usage" | "dedupKey">>): DteamUsageSummary {
 	const seen = new Set<string>();
 	const workers = new Set<string>();
 	const byModel = new Map<string, { model: string; responses: number; totalTokens: number; totalCost: number }>();
@@ -70,7 +75,8 @@ export function rollupDteamUsage(records: DteamUsageRecord[]): DteamUsageSummary
 		seen.add(record.dedupKey);
 		workers.add(record.workerId);
 		const usage = record.usage ?? {};
-		const totalTokens = asNumber(usage.totalTokens) || asNumber(usage.input) + asNumber(usage.output) + asNumber(usage.cacheRead) + asNumber(usage.cacheWrite);
+		// 与 Pi 的 usage-totals 一致：恒按四项之和，不信任账本行里的 totalTokens。
+		const totalTokens = asNumber(usage.input) + asNumber(usage.output) + asNumber(usage.cacheRead) + asNumber(usage.cacheWrite);
 		const totalCost = asNumber(usage.cost?.total);
 		rollup.recordCount += 1;
 		rollup.inputTokens += asNumber(usage.input);

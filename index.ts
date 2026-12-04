@@ -68,7 +68,7 @@ async function showDialog(ctx: ExtensionCommandContext | ExtensionContext, title
 async function showInsightsPanel(ctx: ExtensionCommandContext | ExtensionContext, locale: UiLocale): Promise<void> {
 	const now = new Date();
 	await ctx.ui.custom<undefined>((tui, theme, keybindings, done) => new InsightsPanel({
-		load: () => loadInsightsPanelData(locale, now),
+		load: () => loadInsightsPanelData(locale, now, ctx),
 		loadingTitle: t(locale, "title", { range: t(locale, "rangeToday") }),
 		loadingBody: t(locale, "panelLoading"),
 		errorTitle: t(locale, "title", { range: t(locale, "rangeToday") }),

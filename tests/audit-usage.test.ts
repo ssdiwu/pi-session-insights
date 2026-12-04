@@ -38,7 +38,7 @@ test("pi-dgoal 实际脱敏记录可被 insights 聚合并展示", () => {
 	assert.deepEqual(summary.byModel[0], { model: "openai/gpt-5", attempts: 1, totalTokens: 1284, totalCost: 0.03 });
 
 	const zeroStats: TokenStats = { userMessages: 0, assistantMessages: 0, toolCalls: 0, toolResults: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 0, totalCost: 0 };
-	const body = formatDialogBody(undefined, zeroStats, [], [], "zh-CN", undefined, summary);
+	const body = formatDialogBody(undefined, zeroStats, [], [], "zh-CN", undefined, { auditUsage: summary });
 	assert.match(body, /dgoal 审核：1 次 · 1,284 token · 费用 0\.0300/);
 });
 

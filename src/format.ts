@@ -3,7 +3,7 @@
 
 import { t } from "./locale.ts";
 import { messageTotal } from "./usage-rollup.ts";
-import type { AuditUsageSummary, Dimensions, DteamUsageSummary, ModelRollup, Report, SessionRollup, TimeRange, TokenStats, UiLocale } from "./types.ts";
+import type { Dimensions, ModelRollup, Report, SessionRollup, TimeRange, TokenStats, UiLocale, UsageDetails } from "./types.ts";
 
 export function formatNumber(value: number, locale: UiLocale): string {
 	return Math.round(value).toLocaleString(locale);
@@ -60,7 +60,7 @@ function formatDimensions(dimensions: Dimensions, locale: UiLocale): string[] {
 	return lines;
 }
 
-export function formatDialogBody(range: TimeRange | undefined, stats: TokenStats, sessions: SessionRollup[], models: ModelRollup[], locale: UiLocale, dimensions?: Dimensions, auditUsage?: AuditUsageSummary, dteamUsage?: DteamUsageSummary): string {
+export function formatDialogBody(range: TimeRange | undefined, stats: TokenStats, sessions: SessionRollup[], models: ModelRollup[], locale: UiLocale, dimensions?: Dimensions, usage: UsageDetails = {}): string {
 	const lines = [
 		...(range ? [t(locale, "range", { since: formatTime(range.since, locale), until: formatTime(range.until, locale) }), t(locale, "sessions", { count: formatNumber(sessions.length, locale) })] : []),
 		t(locale, "messages", {
@@ -74,9 +74,21 @@ export function formatDialogBody(range: TimeRange | undefined, stats: TokenStats
 			input: formatNumber(stats.inputTokens, locale),
 			output: formatNumber(stats.outputTokens, locale),
 			cache: formatNumber(stats.cacheReadTokens, locale),
+			cacheWrite: formatNumber(stats.cacheWriteTokens, locale),
 		}),
 		t(locale, "cost", { cost: formatCost(stats.totalCost) }),
 	];
+
+	const usageNumbers = (item: { totalTokens: number; totalCost: number }) => ({
+		tokens: formatNumber(item.totalTokens, locale),
+		cost: formatCost(item.totalCost),
+	});
+	if (usage.standalone) {
+		const { cacheWarming, other } = usage.standalone;
+		for (const [key, item] of [["cacheWarmingUsage", cacheWarming], ["otherStandaloneUsage", other]] as const) {
+			if (item.totalTokens || item.totalCost) lines.push(t(locale, key, usageNumbers(item)));
+		}
+	}
 
 	const topModels = models.slice(0, 5);
 	if (topModels.length > 0) {
@@ -99,25 +111,23 @@ export function formatDialogBody(range: TimeRange | undefined, stats: TokenStats
 	}
 
 	if (dimensions) lines.push(...formatDimensions(dimensions, locale));
-	if (auditUsage?.recordCount) {
-		lines.push("", t(locale, "auditUsage", {
-			attempts: formatNumber(auditUsage.attemptCount, locale),
-			tokens: formatNumber(auditUsage.totalTokens, locale),
-			cost: formatCost(auditUsage.totalCost),
+	for (const [key, audit] of [["auditUsage", usage.auditUsage], ["auditLedgerOnly", usage.auditLedgerOnly]] as const) {
+		if (audit?.recordCount) lines.push("", t(locale, key, {
+			...usageNumbers(audit),
+			attempts: formatNumber(audit.attemptCount, locale),
 		}));
 	}
-	if (dteamUsage?.recordCount) {
-		lines.push("", t(locale, "dteamUsage", {
-			workers: formatNumber(dteamUsage.workerCount, locale),
-			responses: formatNumber(dteamUsage.recordCount, locale),
-			tokens: formatNumber(dteamUsage.totalTokens, locale),
-			cost: formatCost(dteamUsage.totalCost),
+	for (const [key, workers] of [["dteamUsage", usage.dteamUsage], ["dteamLedgerOnly", usage.dteamLedgerOnly]] as const) {
+		if (workers?.recordCount) lines.push("", t(locale, key, {
+			...usageNumbers(workers),
+			workers: formatNumber(workers.workerCount, locale),
+			responses: formatNumber(workers.recordCount, locale),
 		}));
 	}
 
 	return lines.join("\n");
 }
 
-export function buildReport(title: string, range: TimeRange | undefined, stats: TokenStats, sessions: SessionRollup[], models: ModelRollup[], locale: UiLocale, dimensions?: Dimensions, auditUsage?: AuditUsageSummary, dteamUsage?: DteamUsageSummary): Report {
-	return { title, body: formatDialogBody(range, stats, sessions, models, locale, dimensions, auditUsage, dteamUsage), stats, sessions, models, dimensions, auditUsage, dteamUsage };
+export function buildReport(title: string, range: TimeRange | undefined, stats: TokenStats, sessions: SessionRollup[], models: ModelRollup[], locale: UiLocale, dimensions?: Dimensions, usage: UsageDetails = {}): Report {
+	return { title, body: formatDialogBody(range, stats, sessions, models, locale, dimensions, usage), stats, sessions, models, dimensions, ...usage };
 }

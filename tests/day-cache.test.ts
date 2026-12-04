@@ -87,3 +87,14 @@ test("readDaySummary 缺失返回 null", async () => {
 	const missing = await readDaySummary("2099-01-01", tmpHome);
 	assert.equal(missing, null);
 });
+
+test("历史日报缓存按会话来源隔离，并沿用默认来源的旧缓存", async () => {
+	const date = "2020-01-01";
+	const custom = path.join(tmpHome, "history");
+	const defaultRoot = path.join(tmpHome, ".pi", "agent", "sessions");
+	const summary = buildDayDeterministic(date, []);
+	await writeDaySummary({ ...summary, reportMarkdown: "default" }, tmpHome);
+	await writeDaySummary({ ...summary, reportMarkdown: "custom" }, tmpHome, custom);
+	assert.equal((await readDaySummary(date, tmpHome, defaultRoot))?.reportMarkdown, "default");
+	assert.equal((await readDaySummary(date, tmpHome, custom))?.reportMarkdown, "custom");
+});

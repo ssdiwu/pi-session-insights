@@ -10,7 +10,7 @@ import { buildDayReport } from "./day-report.ts";
 import { emptyStats } from "./usage-rollup.ts";
 import { dailyUiLabelsFor } from "./daily-ui-labels.ts";
 import { reportLabelsFor } from "./report-labels.ts";
-import { scanSessions } from "./session-scan.ts";
+import { resolveSessionRoot, scanSessions } from "./session-scan.ts";
 import type { DaySummary, Report, ScanSessionsOptions, SessionFile, UiLocale } from "./types.ts";
 
 export interface DailyResult {
@@ -68,7 +68,12 @@ export async function runDailyReports(
 		since: Math.min(...selections.map((selection) => selection.range.since)),
 		until: Math.max(...selections.map((selection) => selection.range.until)),
 	};
-	const { sessions } = await scan({ entryRange: scanRange });
+	const sessionRoot = resolveSessionRoot({
+		sessionManager: ctx.sessionManager,
+		cwd: ctx.cwd,
+		projectTrusted: ctx.isProjectTrusted?.(),
+	});
+	const { sessions } = await scan({ sessionRoot, entryRange: scanRange });
 
 	// 探测哪些日期已有归档文件，决定是否需要覆盖确认。
 	const existingDates = new Set<string>();
@@ -95,6 +100,7 @@ export async function runDailyReports(
 		try {
 			const result = await build(selection.date, sessions, locale, {
 				ctx,
+				sessionRoot,
 				range: selection.range,
 				// 默认日报的截止时刻会随当前时间推进；显式历史日期/范围可复用缓存，避免重复调用模型。
 				forceRefresh: !request.expression,

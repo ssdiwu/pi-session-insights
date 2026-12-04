@@ -23,12 +23,17 @@ export interface SessionMessage {
 	exitCode?: number;
 	provider?: string;
 	model?: string;
+	responseModel?: string;
 	usage?: unknown;
 	toolCallId?: string;
 }
 
 export interface SessionEntry {
 	type?: string;
+	kind?: string;
+	note?: string;
+	model?: string;
+	usage?: unknown;
 	timestamp?: string | number | Date | null;
 	message?: SessionMessage;
 	name?: string;
@@ -85,7 +90,13 @@ export interface ModelRollup {
 	stats: TokenStats;
 }
 
+export interface StandaloneUsage {
+	cacheWarming: TokenStats;
+	other: TokenStats;
+}
+
 export interface SessionRollup {
+	standalone: StandaloneUsage;
 	file: string;
 	name: string;
 	cwd?: string;
@@ -118,15 +129,21 @@ export interface DteamUsageSummary {
 	byTier: Array<{ tier: string; responses: number; totalTokens: number; totalCost: number }>;
 }
 
-export interface Report {
+export interface UsageDetails {
+	standalone?: StandaloneUsage;
+	auditUsage?: AuditUsageSummary;
+	dteamUsage?: DteamUsageSummary;
+	auditLedgerOnly?: AuditUsageSummary;
+	dteamLedgerOnly?: DteamUsageSummary;
+}
+
+export interface Report extends UsageDetails {
 	title: string;
 	body: string;
 	stats: TokenStats;
 	sessions: SessionRollup[];
 	models: ModelRollup[];
 	dimensions?: Dimensions;
-	auditUsage?: AuditUsageSummary;
-	dteamUsage?: DteamUsageSummary;
 }
 
 // 多维聚合类型（K1 项目 / K2 工具 / K3 错误 / K5 健康）

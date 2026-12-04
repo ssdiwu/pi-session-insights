@@ -35,9 +35,9 @@
 		"typebox": "*"
 	},
 	"devDependencies": {
-		"@earendil-works/pi-ai": "1.6.0",
-		"@earendil-works/pi-coding-agent": "1.6.0",
-		"@earendil-works/pi-tui": "1.6.0",
+		"@earendil-works/pi-ai": "1.8.0",
+		"@earendil-works/pi-coding-agent": "1.8.0",
+		"@earendil-works/pi-tui": "1.8.0",
 		"@types/node": "^22.19.15",
 		"tsx": "^4.23.0",
 		"typebox": "^1.1.38",

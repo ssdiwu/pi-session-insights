@@ -37,7 +37,9 @@ Pi 已经把每次会话的结构化事件完整写进本地 session JSONL（cwd
 
 ### 定位与边界
 
-- **只读不拦截**：只读 `~/.pi/agent/sessions/**/*.jsonl`，并可合并已安装扩展自行生成的脱敏数字 sidecar ledger（旁路账本）；不拦截工具调用、不做 sandbox、不做 session continuity 恢复（Pi 已有原生 compaction / `/session` / `/resume`）。sidecar 只补该扩展原本不会进入主 session 的 usage，不授权 insights 反向接管执行。详见参考文档 §3.1 设计冲突清单。
+- **只读不拦截**：读取 Pi 选定会话目录下的 `**/*.jsonl`（默认 `<agentDir>/sessions`）和本地扩展生成的脱敏数字旁路账本。扩展只消费已有记录。
+- **会话用量**：按 Pi 1.8.0 的 `/session` 与底部栏口径，累计助手回复、独立 `usage`（含缓存预热和未知 `kind`）、工具结果、压缩及分支摘要中的 token 和费用。当前会话覆盖整个条目历史，时间范围按事件时间过滤。缺失数字字段按零处理。独立用量通过「其中非对话用量」列出，缓存预热单独列示。
+- **旁路用量**：用 `kind` 与 `note` 识别 dteam 和 dgoal 写入会话的用量，只在对应组展示明细。会话总额从原生条目计一次。按父会话、来源和用量匹配账本。dteam 同时核对 worker、档位与模型，dgoal 按审计范围核对每次运行的最后一条回复。同一笔仅展示一次。缺少账本或匹配记录时，旁路明细使用会话条目；账本独有用量作为补充单列。
 - **超集策略**：覆盖竞品（`@observal/pi-insights` / `@mrclrchtr/supi-insights` / `@tmustier/pi-usage-extension` 等）的 usage insights 能力 + pi-daily 的叙事日报，不强求差异化。
 - **与 pi-daily 的关系**：新包是 pi-daily 超集。daily 保留兼容已发布用户，不投入新功能，待新包成熟后引导迁移、最终吸收。
 

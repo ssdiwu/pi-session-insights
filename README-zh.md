@@ -8,7 +8,8 @@
 
 ## 定位
 
-- **只读不拦截**：只读 `~/.pi/agent/sessions/**/*.jsonl` 及本机扩展产生的脱敏数字账本，不拦截工具调用、不做 sandbox。对照 context-mode 的分析层心智模型，但靠读取既有记录达到深度，不付拦截税。
+- **只读不拦截**：只读 `<sessionRoot>/**/*.jsonl` 及本机扩展产生的脱敏数字账本，不拦截工具调用、不做 sandbox。对照 context-mode 的分析层心智模型，但靠读取既有记录达到深度，不付拦截税。
+- Pi 依次按 `--session-dir`、`PI_CODING_AGENT_SESSION_DIR`、`sessionDir` 设置选择会话目录。默认扫描 `<agentDir>/sessions`，可通过 `--agent-dir` 或 `PI_CODING_AGENT_DIR` 切换 agent 目录。
 - 调研与设计依据见 [`doc/references/01-context-mode会话信息分析参考.md`](./doc/references/01-context-mode会话信息分析参考.md)（历史参考，非现行权威）和 [`doc/规格/PRD-pi-session-insights.md`](./doc/规格/PRD-pi-session-insights.md)。
 
 ## 当前功能（量纲 + 多维分析 + 项目化日报）
@@ -64,9 +65,9 @@
 
 - 默认 `/insights` = 今天本机所有 session 的统计。
 - 时间范围统计逐行读取 session JSONL，只保留范围内事件与必要元数据；扫描保持异步、容错，并串行化多个外部扫描请求以控制内存峰值。
-- 时间窗口按 assistant message（模型回复）的实际 timestamp（时间戳）聚合 token 与 cost；同时只读合并 `~/.pi/agent/audit-usage.jsonl` 中 pi-dgoal 的脱敏审核用量，以及 `~/.pi/agent/dteam-usage.jsonl` 中 dteam in-memory worker 的脱敏用量（都按 `dedupKey` 去重）。
-- 模型维度按 `provider/model`（供应商/模型）聚合；即使 model 同名，只要 provider 不同也会分开统计。
-- `/insights 当前会话` 使用 `ctx.sessionManager.getBranch()` 统计 active branch，并按 `parentSessionId` 合并该主会话所属的 dteam worker 用量。
+- 会话总额沿用 Pi 1.8.0 的口径。助手回复、独立 `usage` 条目（包括未知类型）、工具结果、压缩和分支摘要中的 token 与费用都计入。时间范围按事件时间筛选。`/insights 当前会话` 与 Pi 的 `/session` 和底部栏一样，累计整个会话历史，包括旧分支。
+- 「其中非对话用量」分开列示缓存预热和其他独立用量。模型按供应商和模型分组，Pi 记录了实际响应模型时使用该模型。
+- dteam worker 和 dgoal 审核各有自己的用量明细。原生条目在会话总额中只计一次。`<agentDir>/dteam-usage.jsonl` 和 `<agentDir>/audit-usage.jsonl` 与同一父会话的原生条目去重。账本缺失或无匹配记录时，仍用原生条目展示旁路明细。仅存在于账本的用量单独列示。
 
 ## 支持的时间表达
 
@@ -92,7 +93,7 @@ pi-session-insights/
 ├── index.ts                # Pi extension 入口，注册 /insights + /daily 命令与 insights/daily tool
 ├── src/
 │   ├── types.ts            # 类型层：Session JSONL 解析类型 + 量纲/范围类型
-│   ├── session-scan.ts     # 扫描层：异步扫描 ~/.pi/agent/sessions，容错解析（复用自 pi-daily）
+│   ├── session-scan.ts     # 扫描层：异步扫描 <sessionRoot>，容错解析（复用自 pi-daily）
 │   ├── locale.ts           # 多语言文案 + locale 解析（pi-di18n 事件 API）
 │   ├── usage-rollup.ts     # K0 量纲聚合（rollupEntries/rollupSessions，纯函数）
 │   ├── dimensions.ts      # 多维聚合（K1 项目/K2 工具/K3 错误/K5 健康，纯算法）

@@ -1,8 +1,8 @@
 // K0 量纲聚合层（迁移自 token-stats，改为纯函数 + typed）。
 // 不读文件（文件由 session-scan 异步读好），只做内存聚合，便于单元测试。
-// 按 assistant message 的时间戳归属 token/cost，按 provider/model 分组。
+// 按使用记录的时间戳归属 token/cost，按 provider/model 分组。
 
-import type { ModelRollup, SessionEntry, SessionFile, SessionRollup, TimeRange, TokenStats } from "./types.ts";
+import type { ModelRollup, SessionEntry, SessionFile, SessionRollup, StandaloneUsage, TimeRange, TokenStats } from "./types.ts";
 
 export function asNumber(value: unknown): number {
 	return typeof value === "number" && Number.isFinite(value) ? value : 0;
@@ -55,38 +55,57 @@ export function addStats(target: TokenStats, source: TokenStats): void {
 	target.totalCost += source.totalCost;
 }
 
-function addUsage(stats: TokenStats, usage: unknown): void {
-	if (!usage || typeof usage !== "object") return;
-	const u = usage as Record<string, unknown>;
-
-	const input = asNumber(u.input);
-	const output = asNumber(u.output);
-	const cacheRead = asNumber(u.cacheRead);
-	const cacheWrite = asNumber(u.cacheWrite);
-	const total = asNumber(u.totalTokens) || input + output + cacheRead + cacheWrite;
-	const cost = asNumber((u.cost as Record<string, unknown> | undefined)?.total);
-
-	stats.inputTokens += input;
-	stats.outputTokens += output;
-	stats.cacheReadTokens += cacheRead;
-	stats.cacheWriteTokens += cacheWrite;
-	stats.totalTokens += total;
-	stats.totalCost += cost;
+export function readUsage(value: unknown) {
+	const usage = value && typeof value === "object" ? value as Record<string, unknown> : {};
+	const input = asNumber(usage.input);
+	const output = asNumber(usage.output);
+	const cacheRead = asNumber(usage.cacheRead);
+	const cacheWrite = asNumber(usage.cacheWrite);
+	return {
+		input, output, cacheRead, cacheWrite,
+		totalTokens: input + output + cacheRead + cacheWrite,
+		cost: { total: asNumber((usage.cost as Record<string, unknown> | undefined)?.total) },
+	};
 }
 
-function addModelStats(models: Map<string, ModelRollup>, message: SessionEntry["message"]): void {
-	if (!message) return;
-	const provider = typeof message.provider === "string" && message.provider ? message.provider : "unknown-provider";
-	const model = typeof message.model === "string" && message.model ? message.model : "unknown-model";
+function addUsage(stats: TokenStats, value: unknown): void {
+	const usage = readUsage(value);
+	stats.inputTokens += usage.input;
+	stats.outputTokens += usage.output;
+	stats.cacheReadTokens += usage.cacheRead;
+	stats.cacheWriteTokens += usage.cacheWrite;
+	stats.totalTokens += usage.totalTokens;
+	stats.totalCost += usage.cost.total;
+}
+
+export function usageModel(provider: unknown, model: unknown) {
+	return {
+		provider: typeof provider === "string" && provider ? provider : "unknown-provider",
+		model: typeof model === "string" && model ? model : "unknown-model",
+	};
+}
+
+export function sidecarSource(entry: SessionEntry) {
+	if (entry.type !== "usage" || typeof entry.note !== "string") return undefined;
+	if (entry.kind === "subagent") {
+		const match = /^dteam (\S+) (\S+)$/.exec(entry.note);
+		if (match) return { type: "dteam" as const, workerId: match[1], tier: match[2] };
+	}
+	if (entry.kind === "dgoal_audit") {
+		const match = /^(phase|goal)_check (\S+) #([1-9]\d*)$/.exec(entry.note);
+		if (match) return { type: "audit" as const, scope: match[1] === "phase" ? "phase" as const : "goal" as const, runId: match[2], response: Number(match[3]) };
+	}
+	return undefined;
+}
+
+function modelStats(models: Map<string, ModelRollup>, provider: string, model: string): TokenStats {
 	const key = `${provider}/${model}`;
 	let rollup = models.get(key);
 	if (!rollup) {
 		rollup = { provider, model, stats: emptyStats() };
 		models.set(key, rollup);
 	}
-	rollup.stats.assistantMessages++;
-	rollup.stats.toolCalls += countToolCalls(message.content);
-	addUsage(rollup.stats, message.usage);
+	return rollup.stats;
 }
 
 function mergeModelRollups(target: Map<string, ModelRollup>, models: ModelRollup[]): void {
@@ -105,36 +124,53 @@ function sortedModels(models: Map<string, ModelRollup>): ModelRollup[] {
 	return [...models.values()].sort((left, right) => right.stats.totalTokens - left.stats.totalTokens);
 }
 
-function addMessageEntry(stats: TokenStats, entry: SessionEntry, models?: Map<string, ModelRollup>): void {
-	if (entry?.type !== "message") return;
-
-	const message = entry.message;
-	if (!message) return;
-
-	if (message.role === "user") {
-		stats.userMessages++;
-		return;
-	}
-
-	if (message.role === "assistant") {
-		stats.assistantMessages++;
-		stats.toolCalls += countToolCalls(message.content);
-		addUsage(stats, message.usage);
-		if (models) addModelStats(models, message);
-		return;
-	}
-
-	if (message.role === "toolResult") stats.toolResults++;
+function emptyStandaloneUsage(): StandaloneUsage {
+	return { cacheWarming: emptyStats(), other: emptyStats() };
 }
 
-export function rollupEntries(entries: SessionEntry[], range?: TimeRange): { stats: TokenStats; models: ModelRollup[] } {
+function addEntry(stats: TokenStats, entry: SessionEntry, models: Map<string, ModelRollup>, standalone: StandaloneUsage): void {
+	if (entry.type === "usage") {
+		addUsage(stats, entry.usage);
+		if (sidecarSource(entry)) return;
+		const { provider, model } = usageModel(entry.provider, entry.model);
+		addUsage(modelStats(models, provider, model), entry.usage);
+		addUsage(entry.kind === "cache_warm" ? standalone.cacheWarming : standalone.other, entry.usage);
+		return;
+	}
+
+	const message = entry.type === "message" ? entry.message : undefined;
+	if (message?.role === "user") stats.userMessages++;
+	if (message?.role === "toolResult") stats.toolResults++;
+	if (message?.role === "assistant") {
+		const calls = countToolCalls(message.content);
+		stats.assistantMessages++;
+		stats.toolCalls += calls;
+		addUsage(stats, message.usage);
+		const { provider, model } = usageModel(message.provider, message.responseModel ?? message.model);
+		const perModel = modelStats(models, provider, model);
+		perModel.assistantMessages++;
+		perModel.toolCalls += calls;
+		addUsage(perModel, message.usage);
+		return;
+	}
+
+	const auxiliaryUsage = message?.role === "toolResult" ? message.usage
+		: entry.type === "branch_summary" || entry.type === "compaction" ? entry.usage : undefined;
+	if (auxiliaryUsage) {
+		addUsage(stats, auxiliaryUsage);
+		addUsage(modelStats(models, "Tools", "summaries"), auxiliaryUsage);
+	}
+}
+
+export function rollupEntries(entries: SessionEntry[], range?: TimeRange) {
 	const stats = emptyStats();
 	const models = new Map<string, ModelRollup>();
+	const standalone = emptyStandaloneUsage();
 	for (const entry of entries) {
 		const timestamp = entryTimestamp(entry);
-		if (!range || (timestamp >= range.since && timestamp < range.until)) addMessageEntry(stats, entry, models);
+		if (!range || (timestamp >= range.since && timestamp < range.until)) addEntry(stats, entry, models, standalone);
 	}
-	return { stats, models: sortedModels(models) };
+	return { stats, models: sortedModels(models), standalone };
 }
 
 export function messageTotal(stats: TokenStats): number {
@@ -146,9 +182,9 @@ export function rollupSessionFile(session: SessionFile, range: TimeRange): Sessi
 	if (entries.length === 0) return undefined;
 
 	const nameEntry = entries.filter((entry) => entry?.type === "session_info" && typeof entry.name === "string").pop();
-	const { stats, models } = rollupEntries(entries, range);
+	const { stats, models, standalone } = rollupEntries(entries, range);
 
-	if (messageTotal(stats) === 0 && stats.totalTokens === 0) return undefined;
+	if (messageTotal(stats) === 0 && stats.totalTokens === 0 && stats.totalCost === 0) return undefined;
 
 	return {
 		file: session.file,
@@ -156,10 +192,12 @@ export function rollupSessionFile(session: SessionFile, range: TimeRange): Sessi
 		cwd: session.header?.cwd,
 		stats,
 		models,
+		standalone,
 	};
 }
 
 export interface UsageRollupResult {
+	standalone: StandaloneUsage;
 	stats: TokenStats;
 	models: ModelRollup[];
 	sessions: SessionRollup[];
@@ -169,14 +207,17 @@ export function rollupSessions(sessions: SessionFile[], range: TimeRange): Usage
 	const stats = emptyStats();
 	const modelMap = new Map<string, ModelRollup>();
 	const sessionRollups: SessionRollup[] = [];
+	const standalone = emptyStandaloneUsage();
 
 	for (const session of sessions) {
 		const rollup = rollupSessionFile(session, range);
 		if (!rollup) continue;
 		sessionRollups.push(rollup);
 		addStats(stats, rollup.stats);
+		addStats(standalone.cacheWarming, rollup.standalone.cacheWarming);
+		addStats(standalone.other, rollup.standalone.other);
 		mergeModelRollups(modelMap, rollup.models);
 	}
 
-	return { stats, models: sortedModels(modelMap), sessions: sessionRollups };
+	return { stats, models: sortedModels(modelMap), sessions: sessionRollups, standalone };
 }

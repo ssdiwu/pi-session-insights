@@ -15,6 +15,7 @@ import type { DailyReportModel, DaySummary, SessionFile, TimeRange, UiLocale } f
 export interface BuildDayReportOptions {
 	ctx?: ExtensionCommandContext | ExtensionContext;
 	homeDir?: string;
+	sessionRoot?: string;
 	range?: TimeRange;
 	forceRefresh?: boolean;
 	ai?: AISummaryOptions;
@@ -49,7 +50,7 @@ export async function buildDayReport(date: string, sessions: SessionFile[], loca
 	const scopedSessions = options.projectCurrent && options.currentCwd
 		? sessions.filter((session) => Boolean(session.header?.cwd) && path.resolve(session.header!.cwd!) === path.resolve(options.currentCwd!))
 		: sessions;
-	const cacheSummary = !options.projectCurrent ? await ensureDaySummary(date, sessions, homeDir) : null;
+	const cacheSummary = !options.projectCurrent ? await ensureDaySummary(date, sessions, homeDir, options.sessionRoot) : null;
 	const summary = options.range
 		? buildDeterministicSummary(date, options.range, scopedSessions)
 		: cacheSummary ?? buildDayDeterministic(date, scopedSessions);
@@ -99,7 +100,7 @@ export async function buildDayReport(date: string, sessions: SessionFile[], loca
 		const cacheUpdate = options.range
 			? updatedSummary
 			: cacheSummary ? { ...cacheSummary, reportMarkdown: daily.markdown, reportSource: daily.source, reportLocale: locale, generatedAt: updatedSummary.generatedAt } : updatedSummary;
-		await writeDaySummary(cacheUpdate, homeDir);
+		await writeDaySummary(cacheUpdate, homeDir, options.sessionRoot);
 	}
 
 	return { markdown, summary: updatedSummary, report, source: daily.source, errors: daily.errors };

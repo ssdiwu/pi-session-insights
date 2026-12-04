@@ -2,8 +2,9 @@
 // 不读取 prompt、报告或工具输出，只消费已脱敏的 usage 字段。
 
 import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
+
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
 import type { TimeRange } from "./types.ts";
 
@@ -37,8 +38,12 @@ export interface AuditUsageRollup {
 	byModel: Array<{ model: string; attempts: number; totalTokens: number; totalCost: number }>;
 }
 
-export function getDefaultAuditUsagePath(home = homedir()): string {
-	return join(home, ".pi", "agent", "audit-usage.jsonl");
+/**
+ * 旁路账本路径。默认跟随当前 agent 目录（`--agent-dir` / `PI_CODING_AGENT_DIR`），
+ * 与 pi-dgoal / pi-dteam 的写入端保持一致；显式传入目录时按传入值取。
+ */
+export function getDefaultAuditUsagePath(agentDir = getAgentDir()): string {
+	return join(agentDir, "audit-usage.jsonl");
 }
 
 function asNumber(value: unknown): number {
@@ -58,7 +63,7 @@ export function filterAuditUsage(records: AuditUsageRecord[], range?: TimeRange)
 	});
 }
 
-export function rollupAuditUsage(records: AuditUsageRecord[]): AuditUsageRollup {
+export function rollupAuditUsage(records: Array<Pick<AuditUsageRecord, "model" | "usage" | "dedupKey">>): AuditUsageRollup {
 	const byModel = new Map<string, { model: string; attempts: number; totalTokens: number; totalCost: number }>();
 	const rollup: AuditUsageRollup = {
 		recordCount: 0,
@@ -76,7 +81,8 @@ export function rollupAuditUsage(records: AuditUsageRecord[]): AuditUsageRollup 
 		if (!record || typeof record.dedupKey !== "string" || seen.has(record.dedupKey)) continue;
 		seen.add(record.dedupKey);
 		const usage = record.usage ?? {};
-		const totalTokens = asNumber(usage.totalTokens) || asNumber(usage.input) + asNumber(usage.output) + asNumber(usage.cacheRead) + asNumber(usage.cacheWrite);
+		// 与 Pi 的 usage-totals 一致：恒按四项之和，不信任账本行里的 totalTokens。
+		const totalTokens = asNumber(usage.input) + asNumber(usage.output) + asNumber(usage.cacheRead) + asNumber(usage.cacheWrite);
 		const totalCost = asNumber(usage.cost?.total);
 		rollup.recordCount += 1;
 		rollup.attemptCount += 1;

@@ -1,16 +1,41 @@
 // 会话扫描层（复用自 pi-daily session-scan.ts）。
-// 只读扫描 ~/.pi/agent/sessions/**/*.jsonl，容错解析坏行，收集错误。
+// 只读扫描 Pi 配置的会话目录，容错解析坏行，收集错误。
 // 绝不修改会话文件。
 
 import { createReadStream, promises as fs } from "node:fs";
-import os from "node:os";
+import { getAgentDir, parseArgs, SettingsManager, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
+import { entryTimestamp } from "./usage-rollup.ts";
 import type { ParsedSession, ScanError, ScanSessionsOptions, ScanSessionsResult, SessionEntry, SessionFile, SessionHeader } from "./types.ts";
 
-export function getDefaultSessionRoot(homeDir = os.homedir()): string {
-	return path.join(homeDir, ".pi", "agent", "sessions");
+interface SessionRootOptions {
+	sessionRoot?: string;
+	sessionManager?: ExtensionContext["sessionManager"];
+	agentDir?: string;
+	cwd?: string;
+	args?: string[];
+	/** 项目设置是否已信任；未信任时不得读取项目的 sessionDir 设置。 */
+	projectTrusted?: boolean;
+}
+
+export function resolveSessionRoot(options: SessionRootOptions = {}): string {
+	if (options.sessionRoot) return options.sessionRoot;
+	// The extension context exposes a read-only type. Pi 1.8 passes the actual manager.
+	const manager = options.sessionManager;
+	if (manager && "getCustomSessionDir" in manager && typeof manager.getCustomSessionDir === "function") {
+		const custom = manager.getCustomSessionDir();
+		if (custom) return path.resolve(custom);
+	}
+	const cwd = options.cwd ?? process.cwd();
+	const override = parseArgs(options.args ?? process.argv.slice(2)).sessionDir || process.env.PI_CODING_AGENT_SESSION_DIR;
+	const agentDir = options.agentDir ?? getAgentDir();
+	const settings = override
+		? SettingsManager.inMemory({ sessionDir: override })
+		: SettingsManager.create(cwd, agentDir, { projectTrusted: options.projectTrusted ?? false });
+	const custom = settings.getSessionDir();
+	return custom ? path.resolve(cwd, custom) : path.resolve(agentDir, "sessions");
 }
 
 async function pathExists(targetPath: string): Promise<boolean> {
@@ -43,7 +68,7 @@ async function collectJsonlFiles(directory: string, files: string[] = []): Promi
 	return files;
 }
 
-export async function findSessionFiles(sessionRoot = getDefaultSessionRoot()): Promise<string[]> {
+export async function findSessionFiles(sessionRoot = resolveSessionRoot()): Promise<string[]> {
 	if (!(await pathExists(sessionRoot))) {
 		return [];
 	}
@@ -65,19 +90,6 @@ async function filterFilesModifiedSince(files: string[], modifiedSince: number):
 
 function toSessionEntry(value: unknown): SessionEntry {
 	return value && typeof value === "object" ? (value as SessionEntry) : {};
-}
-
-function entryTimestamp(entry: SessionEntry): number {
-	const messageTimestamp = entry.message?.timestamp;
-	if (typeof messageTimestamp === "number" && Number.isFinite(messageTimestamp) && messageTimestamp > 0) return messageTimestamp;
-	if (messageTimestamp) {
-		const parsedMessageTimestamp = new Date(messageTimestamp).getTime();
-		if (Number.isFinite(parsedMessageTimestamp)) return parsedMessageTimestamp;
-	}
-	const outerTimestamp = entry.timestamp;
-	if (typeof outerTimestamp === "number" && Number.isFinite(outerTimestamp) && outerTimestamp > 0) return outerTimestamp;
-	const parsedOuterTimestamp = Date.parse((outerTimestamp as string) ?? "");
-	return Number.isFinite(parsedOuterTimestamp) ? parsedOuterTimestamp : 0;
 }
 
 function keepEntry(entry: SessionEntry, range?: ScanSessionsOptions["entryRange"]): boolean {
@@ -142,7 +154,7 @@ async function scanFile(file: string, range?: ScanSessionsOptions["entryRange"])
 let scanTail = Promise.resolve();
 
 async function scanSessionsUnlocked(options: ScanSessionsOptions): Promise<ScanSessionsResult> {
-	const sessionRoot = options.sessionRoot || getDefaultSessionRoot();
+	const sessionRoot = resolveSessionRoot(options);
 	const discoveredFiles = options.files || (await findSessionFiles(sessionRoot));
 	const files = options.modifiedSince === undefined ? discoveredFiles : await filterFilesModifiedSince(discoveredFiles, options.modifiedSince);
 	const results: FileScanResult[] = new Array(files.length);
