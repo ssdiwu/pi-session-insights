@@ -1,6 +1,6 @@
 {
 	"name": "pi-session-insights",
-	"version": "0.2.2",
+	"version": "0.3.0",
 	"description": "Pi extension for session information insights — usage, projects, tools, errors, health, and daily narrative.",
 	"type": "module",
 	"keywords": [

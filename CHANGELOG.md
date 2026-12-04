@@ -4,6 +4,14 @@ This project follows the basic format of [Keep a Changelog](https://keepachangel
 
 For new releases, use headings in the format `## [x.y.z] - YYYY-MM-DD`. When an entry can be linked unambiguously to a GitHub issue, append `(#xx)`. Historical entries keep their original heading format.
 
+## [0.3.0] - 2026-12-04
+
+### Changed
+
+- When using a separate agent directory or a custom session directory, reports scan the corresponding directory.
+- `/insights` includes Pi 1.8.0's separate usage records, lists non-conversation usage such as cache priming on its own line, and deduplicates the side-channel usage from dteam and dgoal. The current-session cumulative range matches Pi's `/session`.
+- The "ledger only" detail no longer lists records with zero usage; ledger rows always sum tokens across input, output, and cache read/write, matching Pi's counting.
+
 ## [0.2.2] - 2026-11-25
 
 ### Changed
